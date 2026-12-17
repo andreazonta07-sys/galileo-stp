@@ -194,6 +194,16 @@
     else scrollToY(yOf(articles[i], header.offsetHeight + 12) - 12);
   }
 
+  /* telefono: il testo di ogni servizio deve stare nello spazio sotto le foto, si rimpicciolisce finché ci sta */
+  function fitText() {
+    if (!section.classList.contains('m')) return;
+    articles.forEach(function (a) {
+      var t = $('.srv-text', a), fs = Math.min(17, Math.max(14, innerWidth * .04));
+      t.style.setProperty('--fs', fs + 'px');
+      while (t.scrollHeight > t.clientHeight + 1 && fs > 11) { fs -= .5; t.style.setProperty('--fs', fs + 'px'); }
+    });
+  }
+
   function parts(a) {
     return { media: $$('.srv-media .media', a), text: $$('.srv-text > *:not(.srv-num):not(.mini-spiral)', a), num: $('.srv-num span', a) };
   }
@@ -207,6 +217,7 @@
       if (a !== prev && a !== next) gsap.set(a, { autoAlpha: 0 });
     });
     $$('button', tabs).forEach(function (b, j) { b.setAttribute('aria-current', j === i); });
+    if (tabs.scrollWidth > tabs.clientWidth) tabs.scrollTo({ left: tabs.children[i].offsetLeft - 8, behavior: 'smooth' });
     var o = parts(prev), n = parts(next);
     gsap.to(o.text.concat(o.num), { autoAlpha: 0, x: -14, duration: .25, ease: 'flusso', overwrite: true });
     gsap.to(o.media, {
@@ -224,8 +235,11 @@
 
   if (anim) {
     var mm = gsap.matchMedia();
-    mm.add('(min-width: 1024px) and (min-height: 620px)', function () {
+    mm.add({ wide: '(min-width: 1024px) and (min-height: 620px)', phone: '(max-width: 899px) and (min-height: 520px)' }, function (ctx) {
+      var phone = !!ctx.conditions.phone;
       section.classList.add('pinned');
+      section.classList.toggle('m', phone);
+      if (phone) { fitText(); ScrollTrigger.addEventListener('refreshInit', fitText); }
       current = 0;
       articles.forEach(function (a, j) { a.classList.toggle('on', j === 0); if (j) gsap.set(a, { autoAlpha: 0 }); });
       $$('button', tabs).forEach(function (b, j) { b.setAttribute('aria-current', j === 0); });
@@ -237,7 +251,9 @@
       syncVideos();
       return function () {
         pinST = null;
-        section.classList.remove('pinned');
+        ScrollTrigger.removeEventListener('refreshInit', fitText);
+        section.classList.remove('pinned', 'm');
+        articles.forEach(function (a) { $('.srv-text', a).style.removeProperty('--fs'); });
         articles.forEach(function (a) {
           var p = parts(a);
           gsap.killTweensOf(p.media.concat(p.text, p.num));
